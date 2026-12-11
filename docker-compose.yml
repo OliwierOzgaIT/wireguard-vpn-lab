@@ -1,0 +1,95 @@
+name: wireguard-vpn-lab
+
+# Three networks:
+# internet    198.51.100.0/24  stands for the public internet (a range reserved for documentation)
+# hq_lan      10.1.0.0/24      head office
+# branch_lan  10.2.0.0/24      branch office
+# The two offices and the laptop only meet on "internet", and talk to each other through WireGuard.
+networks:
+  internet:
+    ipam:
+      config:
+        - subnet: 198.51.100.0/24
+  hq_lan:
+    ipam:
+      config:
+        - subnet: 10.1.0.0/24
+  branch_lan:
+    ipam:
+      config:
+        - subnet: 10.2.0.0/24
+
+x-node: &node
+  build: ./node
+  cap_add: [NET_ADMIN]
+
+services:
+  # VPN gateway of the head office, the other side of every tunnel. Also filters what comes in.
+  hq-gw:
+    <<: *node
+    hostname: hq-gw
+    sysctls:
+      net.ipv4.ip_forward: 1
+    volumes:
+      - ./wg/hq-gw.conf:/etc/wireguard/wg0.conf:ro
+      - ./hq-gw/firewall.sh:/etc/firewall.sh:ro
+    networks:
+      internet:
+        ipv4_address: 198.51.100.10
+      hq_lan:
+        ipv4_address: 10.1.0.254
+
+  hq-server:
+    build: ./server
+    hostname: hq-server
+    cap_add: [NET_ADMIN]
+    environment:
+      VPN_GATEWAY: 10.1.0.254
+      ROUTES: 10.2.0.0/24 10.99.0.0/24
+    networks:
+      hq_lan:
+        ipv4_address: 10.1.0.20
+
+  # VPN gateway of the branch office, keeps a tunnel open to the head office all the time
+  branch-gw:
+    <<: *node
+    hostname: branch-gw
+    sysctls:
+      net.ipv4.ip_forward: 1
+    volumes:
+      - ./wg/branch-gw.conf:/etc/wireguard/wg0.conf:ro
+      - ./branch-gw/firewall.sh:/etc/firewall.sh:ro
+    networks:
+      internet:
+        ipv4_address: 198.51.100.20
+      branch_lan:
+        ipv4_address: 10.2.0.254
+
+  branch-pc:
+    <<: *node
+    hostname: branch-pc
+    environment:
+      VPN_GATEWAY: 10.2.0.254
+      ROUTES: 10.1.0.0/24 10.99.0.0/24
+    networks:
+      branch_lan:
+        ipv4_address: 10.2.0.20
+
+  # A remote worker at home, connected straight to the internet
+  laptop:
+    <<: *node
+    hostname: laptop
+    volumes:
+      - ./wg/laptop.conf:/etc/wireguard/wg0.conf:ro
+    networks:
+      internet:
+        ipv4_address: 198.51.100.30
+
+  # Makes the keys and configs, run once: docker compose run --rm keygen
+  keygen:
+    build: ./node
+    profiles: [tools]
+    volumes:
+      - ./wg:/out
+      - ./scripts/make-configs.sh:/make-configs.sh:ro
+    command: ["sh", "/make-configs.sh"]
