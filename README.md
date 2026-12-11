@@ -92,6 +92,7 @@ bash scripts/revoke.sh laptop
 - **REJECT did not send anything back.** For that rule I first used REJECT, so the PC would get an error right away instead of waiting. The rule counted the packets, but tcpdump showed no ICMP answer leaving the gateway at all, and curl waited for its timeout anyway. I did not find out why, so it is DROP now. What matters is that nothing leaves without the tunnel.
 - **My test reported a leak that was not there.** The check was "the tcpdump output file is empty". The file always had one byte, an empty line, so the test failed even though the drop rule had caught the packets and nothing went out. Now it looks for actual packets to 10.1.0.20. I also checked that the test fails when I remove the drop rules.
 - **The branch looked broken after a gateway restart.** My first check waited 10 seconds after restarting `hq-gw` and said the branch had no access. Measuring it properly showed the branch needs about 13 seconds to notice and make a new handshake, so I only had to wait longer.
+- **Right after a gateway restart the laptop check failed.** `test.sh` waited only until the branch PC could open the intranet. The laptop has its own tunnel and needs its own new handshake, so its first request timed out. Now the test waits for both tunnels before it starts.
 
 ## What I learned
 

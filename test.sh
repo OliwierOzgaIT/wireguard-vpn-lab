@@ -18,10 +18,13 @@ check() {
 
 intranet="curl -s --max-time 5 http://10.1.0.20/ | grep -q 'Head Office Intranet'"
 
-# right after start the tunnels may still be coming up
-for i in $(seq 1 30); do
-    docker compose exec -T branch-pc sh -c "$intranet" 2>/dev/null && break
-    sleep 2
+# Right after start, or after a gateway restart, the tunnels may still be coming up.
+# The laptop has its own tunnel and needs its own new handshake, so wait for both.
+for host in branch-pc laptop; do
+    for i in $(seq 1 30); do
+        docker compose exec -T "$host" sh -c "$intranet" 2>/dev/null && break
+        sleep 2
+    done
 done
 
 check "branch PC opens the head office intranet"   branch-pc "$intranet"
