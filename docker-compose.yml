@@ -5,16 +5,24 @@ name: wireguard-vpn-lab
 # hq_lan      10.1.0.0/24      head office
 # branch_lan  10.2.0.0/24      branch office
 # The two offices and the laptop only meet on "internet", and talk to each other through WireGuard.
+# trusted_host_interfaces: Docker on Linux drops packets that come to a container from another
+# Docker network. The gateways pass on such packets, so the two offices trust each other's bridge.
 networks:
   internet:
     ipam:
       config:
         - subnet: 198.51.100.0/24
   hq_lan:
+    driver_opts:
+      com.docker.network.bridge.name: br-hq
+      com.docker.network.bridge.trusted_host_interfaces: br-branch
     ipam:
       config:
         - subnet: 10.1.0.0/24
   branch_lan:
+    driver_opts:
+      com.docker.network.bridge.name: br-branch
+      com.docker.network.bridge.trusted_host_interfaces: br-hq
     ipam:
       config:
         - subnet: 10.2.0.0/24

@@ -93,6 +93,7 @@ bash scripts/revoke.sh laptop
 - **My test reported a leak that was not there.** The check was "the tcpdump output file is empty". The file always had one byte, an empty line, so the test failed even though the drop rule had caught the packets and nothing went out. Now it looks for actual packets to 10.1.0.20. I also checked that the test fails when I remove the drop rules.
 - **The branch looked broken after a gateway restart.** My first check waited 10 seconds after restarting `hq-gw` and said the branch had no access. Measuring it properly showed the branch needs about 13 seconds to notice and make a new handshake, so I only had to wait longer.
 - **Right after a gateway restart the laptop check failed.** `test.sh` waited only until the branch PC could open the intranet. The laptop has its own tunnel and needs its own new handshake, so its first request timed out. Now the test waits for both tunnels before it starts.
+- **On Linux the offices could not reach each other.** With Docker Desktop on Windows all tests passed. On a Linux host with Docker 29 five of nine failed. Docker on Linux drops packets that come to a container from another Docker network, so packets for the other office never got to my gateway. Now the two office networks trust each other's bridge (`trusted_host_interfaces` in `docker-compose.yml`). I checked it on Docker 26, 27, 28 and 29.
 
 ## What I learned
 
