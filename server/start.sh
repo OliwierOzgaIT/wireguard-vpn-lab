@@ -7,5 +7,7 @@ done
 # a 20 MB file for testing big downloads through the tunnel (MTU problems only show up there)
 dd if=/dev/urandom of=/var/www/intranet/big.bin bs=1M count=20 2>/dev/null
 
-/usr/sbin/sshd
+# -D -e: sshd writes to the container log, so failed logins show up in "docker compose logs".
+# As a normal daemon it would log to syslog, and there is no syslog in this container.
+/usr/sbin/sshd -D -e &
 exec nginx -g "daemon off;"

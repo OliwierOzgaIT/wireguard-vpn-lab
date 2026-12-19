@@ -27,9 +27,12 @@ networks:
       config:
         - subnet: 10.2.0.0/24
 
+# NET_ADMIN lets a container change its own network. Every container here needs it:
+# wg-quick makes the tunnel, firewall.sh sets iptables rules, start.sh adds routes.
+# keygen only makes keys and does not get it.
 x-node: &node
   build: ./node
-  cap_add: [NET_ADMIN]
+  cap_add: [NET_ADMIN]   # tunnel, firewall rules, routes
 
 services:
   # VPN gateway of the head office, the other side of every tunnel. Also filters what comes in.
@@ -50,7 +53,7 @@ services:
   hq-server:
     build: ./server
     hostname: hq-server
-    cap_add: [NET_ADMIN]
+    cap_add: [NET_ADMIN]   # adds the routes back through the VPN gateway
     environment:
       VPN_GATEWAY: 10.1.0.254
       ROUTES: 10.2.0.0/24 10.99.0.0/24
