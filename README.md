@@ -81,9 +81,26 @@ peer: p/epuGB2eb/dFaeMRpvTph1/GbPgeG25riF52T43Hzo=
 bash scripts/revoke.sh laptop
 ```
 
+On Linux run it with `sudo`. The files in `wg/` belong to root there, so a normal user cannot read or change them.
+
 **Head office gateway restart.** The branch office came back on its own after 7 to 13 seconds, without touching anything on the branch side.
 
 **MTU.** The tunnel has MTU 1420 and the LANs 1500, and in the recording the PCs still asked for 1460 byte TCP segments. A 20 MB download worked anyway, because the gateway answered too big packets with ICMP "fragmentation needed" and the server remembered MTU 1420 for that route (`ip route get 10.2.0.20` showed `mtu 1420`). Then I blocked that ICMP on `hq-gw`, which happens on badly set up firewalls. The small intranet page still opened, but the 20 MB download hung with 0 bytes until curl gave up. With MSS clamping on the gateways (`TCPMSS --clamp-mss-to-pmtu`) the download worked again even with ICMP blocked, so both gateways have it now. To test from a clean state I had to recreate the server container each time, because inside a container the route cache cannot be cleared (`/proc/sys` is read only).
+
+## Security choices
+
+This is a home lab, not a certified or audited system. I used CIS Controls v8.1, NIST CSF 2.0 and ISO/IEC 27001:2022 (Annex A) as a checklist, starting with basic cyber hygiene (CIS IG1). In NIST terms this lab is about Protect.
+
+| What I did | Why this way | Based on |
+|---|---|---|
+| Head office traffic leaves the branch only through WireGuard. When the tunnel is down, `branch-gw` drops it | Without the drop rule the branch sent it to its normal gateway, unencrypted, when the tunnel was down. I saw the SYN packets in tcpdump. `test.sh` checks both: only UDP on the internet side, and no leak with the tunnel down | CIS 3.10, NIST PR.DS-02, ISO A.8.24 |
+| The laptop only gets the intranet page. `hq-gw` drops everything else that comes out of the tunnel | A laptop at home is easier to lose or infect than an office PC. With full access, a stolen laptop could also reach SSH and the branch office | CIS 13.4, NIST PR.IR-01, ISO A.8.22 |
+| `revoke.sh` takes a device off the VPN both in the config file and in the running tunnel | Removing it only from the running tunnel let the lost laptop back in after a restart of the gateway | CIS 6.2, NIST PR.AA-05, ISO A.5.18 |
+| Keys are made on each clone by `keygen`, `wg/` is in `.gitignore`, and each gateway and the laptop mount only their own config, read only | Keys in the repo would let anyone who cloned it join the VPN. If someone breaks into one container, they cannot read the keys of the other devices | CIS 5.2, NIST PR.AA-01, ISO A.5.17 |
+| No port is published on the host. The VPN port 51820 is only open on the lab's own "internet" network | Nothing in the lab can be reached from the home network. In a real office only the gateway's VPN port would face the internet | CIS 12.2, NIST PR.IR-01, ISO A.8.22 |
+| Supported Alpine with a full number, `alpine:3.25.1`, never `latest` | Alpine 3.20 lost support on 1 April 2026, so its packages (WireGuard tools, iptables, nginx, OpenSSH) got no more security fixes. With `latest` the lab could change on the next build without any change in the repo | CIS 2.2, NIST PR.PS-02, ISO A.8.8 |
+
+**Not covered here:** keys made on each device (here one script makes all of them on one computer), a second factor for VPN users, logging of dropped packets (the gateways only count them), HTTPS for the intranet inside the tunnel.
 
 ## Problems I ran into
 
